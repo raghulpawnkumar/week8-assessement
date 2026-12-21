@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Business Operations Agent</title>
+<style>
+body{font:16px system-ui;max-width:900px;margin:36px auto;padding:0 18px;background:#f6f7f9;color:#20242a}
+main{background:white;padding:24px;border-radius:12px;box-shadow:0 2px 12px #0001}
+textarea{width:100%;min-height:76px;padding:10px;box-sizing:border-box}button{padding:9px 14px;margin:5px;cursor:pointer}
+.step,.pending{border:1px solid #ddd;border-radius:8px;padding:12px;margin:10px 0;white-space:pre-wrap}
+small{color:#555}.danger{color:#a21}
+</style></head>
+<body><main>
+<h1>Business Operations Agent</h1>
+<label for="goal">Goal</label>
+<textarea id="goal">What were March sales and what is 12% of that?</textarea><br>
+<button onclick="runGoal()">Run agent</button>
+<h2>Live steps</h2><div id="steps"></div><h2>Pending actions</h2><div id="pending"></div>
+<h2>Final answer</h2><pre id="answer"></pre><p><a href="/docs">API documentation</a> · <a href="/usage">Usage</a></p>
+</main>
+<script>
+async function runGoal(){
+ const box=document.getElementById('steps');box.textContent='Running...';
+ const r=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({goal:document.getElementById('goal').value,user_id:'demo'})});
+ const data=await r.json(); if(!r.ok){box.textContent=JSON.stringify(data);return;}
+ box.innerHTML='';
+ for(const s of data.state.steps){const d=document.createElement('div');d.className='step';d.textContent=`Thought: ${s.thought}\nAction: ${s.action} ${JSON.stringify(s.action_input)}\nObservation: ${s.observation}`;box.appendChild(d);}
+ document.getElementById('answer').textContent=data.answer;await loadPending();
+}
+async function loadPending(){
+ const items=await (await fetch('/pending-actions')).json();const root=document.getElementById('pending');root.innerHTML='';
+ for(const item of items){const d=document.createElement('div');d.className='pending';d.textContent=`${item.tool} — ${item.status}`;
+ for(const decision of ['approve','reject']){const b=document.createElement('button');b.textContent=decision[0].toUpperCase()+decision.slice(1);b.onclick=async()=>{await fetch(`/pending-actions/${item.id}/${decision}`,{method:'POST'});await loadPending();};d.appendChild(b);}root.appendChild(d);}
+}
+loadPending();
+</script></body></html>
